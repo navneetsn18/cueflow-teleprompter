@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/editorview.tsx","./src/components/prompterview.tsx","./src/components/settingscontrols.tsx","./src/hooks/usevoicescroll.ts","./src/utils/scriptparser.ts"],"version":"5.7.3"}
