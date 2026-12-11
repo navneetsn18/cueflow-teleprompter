@@ -4,12 +4,12 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Gauge,
+  Mic,
   Minus,
   Plus,
   Timer,
   Type,
   Video,
-  Mic,
 } from 'lucide-react';
 import { PrompterFont, PrompterSettings, PrompterTheme } from '../types';
 
@@ -37,14 +37,14 @@ const PX_PRESETS = [
 ];
 
 const THEMES: { id: PrompterTheme; label: string; swatch: string }[] = [
-  { id: 'oled', label: 'OLED Black', swatch: 'bg-black border-zinc-700 text-white' },
-  { id: 'charcoal', label: 'Charcoal', swatch: 'bg-zinc-900 border-zinc-700 text-zinc-100' },
-  { id: 'amber', label: 'Amber Night', swatch: 'bg-[#120d05] border-amber-800 text-amber-300' },
-  { id: 'light', label: 'Paper Light', swatch: 'bg-stone-100 border-stone-300 text-stone-900' },
+  { id: 'oled', label: 'Studio Black', swatch: 'bg-[#050506] border-zinc-700' },
+  { id: 'charcoal', label: 'Charcoal', swatch: 'bg-zinc-900 border-zinc-700' },
+  { id: 'amber', label: 'Amber Night', swatch: 'bg-[#120d05] border-amber-800' },
+  { id: 'light', label: 'Paper Light', swatch: 'bg-stone-100 border-stone-300' },
 ];
 
 const FONTS: { id: PrompterFont; label: string }[] = [
-  { id: 'sans', label: 'Inter Sans' },
+  { id: 'sans', label: 'Geist Sans' },
   { id: 'serif', label: 'Newsreader' },
   { id: 'mono', label: 'JetBrains' },
 ];
@@ -66,22 +66,20 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
   };
 
   return (
-    <div className={compact ? 'space-y-5' : 'space-y-6'}>
+    <div className={`divide-y divide-zinc-800/80 ${compact ? 'text-sm' : ''}`}>
       {/* Speed Control Section */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-            <Gauge className="h-4 w-4 text-amber-400" />
+      <section className="pb-5">
+        <div className="mb-3.5 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <Gauge className="h-3.5 w-3.5 text-amber-400" />
             <span>Scroll Speed</span>
           </div>
-          <div className="inline-flex rounded-lg bg-zinc-950 p-0.5 text-xs border border-zinc-800">
+          <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => onChange({ speedMode: 'wpm' })}
-              className={`rounded-md px-2.5 py-1 font-medium transition ${
-                isWpm
-                  ? 'bg-amber-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
+              className={`rounded-md px-2.5 py-1 font-medium transition active:scale-[0.97] ${
+                isWpm ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               WPM
@@ -89,10 +87,8 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <button
               type="button"
               onClick={() => onChange({ speedMode: 'manual' })}
-              className={`rounded-md px-2.5 py-1 font-medium transition ${
-                !isWpm
-                  ? 'bg-amber-500 text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200'
+              className={`rounded-md px-2.5 py-1 font-medium transition active:scale-[0.97] ${
+                !isWpm ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               px/sec
@@ -106,7 +102,7 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <button
               type="button"
               onClick={() => adjustSpeed(isWpm ? -5 : -3)}
-              className="rounded-lg border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+              className="min-h-[38px] min-w-[38px] rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-mono font-medium text-zinc-200 transition hover:bg-zinc-800 active:scale-[0.96]"
               title={isWpm ? 'Slower (-5 WPM)' : 'Slower (-3 px/s)'}
             >
               {isWpm ? '-5' : '-3'}
@@ -114,7 +110,7 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <button
               type="button"
               onClick={() => adjustSpeed(-1)}
-              className="rounded-lg border border-zinc-700 bg-zinc-800/80 p-1.5 text-zinc-200 hover:bg-zinc-700"
+              className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800 active:scale-[0.96]"
               title="Micro slower (-1)"
             >
               <Minus className="h-3.5 w-3.5" />
@@ -122,11 +118,11 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
           </div>
 
           <div className="text-center">
-            <span className="text-2xl font-bold tabular-nums text-amber-400">
+            <span className="font-mono text-2xl font-semibold tabular-nums text-amber-400">
               {isWpm ? settings.wpm : settings.pxPerSec}
             </span>
-            <span className="ml-1.5 text-xs font-medium text-zinc-400">
-              {isWpm ? 'WPM' : 'px/s'}
+            <span className="ml-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              {isWpm ? 'wpm' : 'px/s'}
             </span>
           </div>
 
@@ -134,7 +130,7 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <button
               type="button"
               onClick={() => adjustSpeed(1)}
-              className="rounded-lg border border-zinc-700 bg-zinc-800/80 p-1.5 text-zinc-200 hover:bg-zinc-700"
+              className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800 active:scale-[0.96]"
               title="Micro faster (+1)"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -142,7 +138,7 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <button
               type="button"
               onClick={() => adjustSpeed(isWpm ? 5 : 3)}
-              className="rounded-lg border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+              className="min-h-[38px] min-w-[38px] rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 text-xs font-mono font-medium text-zinc-200 transition hover:bg-zinc-800 active:scale-[0.96]"
               title={isWpm ? 'Faster (+5 WPM)' : 'Faster (+3 px/s)'}
             >
               {isWpm ? '+5' : '+3'}
@@ -161,11 +157,11 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
               ? onChange({ wpm: Number(e.target.value) })
               : onChange({ pxPerSec: Number(e.target.value) })
           }
-          className="w-full cursor-pointer"
+          className="h-6 w-full cursor-pointer"
         />
 
         {/* Quick presets */}
-        <div className="mt-3 grid grid-cols-5 gap-1">
+        <div className="mt-2.5 grid grid-cols-5 gap-1">
           {(isWpm ? WPM_PRESETS : PX_PRESETS).map((preset) => {
             const active = isWpm
               ? settings.wpm === preset.value
@@ -179,10 +175,10 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
                     ? onChange({ wpm: preset.value })
                     : onChange({ pxPerSec: preset.value })
                 }
-                className={`rounded-md py-1 text-[11px] font-medium transition ${
+                className={`min-h-[34px] rounded-md text-[11px] font-medium transition active:scale-[0.97] ${
                   active
-                    ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/50'
-                    : 'bg-zinc-800/60 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                    ? 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/50'
+                    : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
                 }`}
               >
                 {preset.label}
@@ -193,16 +189,16 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
       </section>
 
       {/* Typography */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-          <Type className="h-4 w-4 text-amber-400" />
-          <span>Typography & Layout</span>
+      <section className="py-5 space-y-3.5">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <Type className="h-3.5 w-3.5 text-amber-400" />
+          <span>Typography &amp; Layout</span>
         </div>
 
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-400">
             <span>Font Size</span>
-            <span className="tabular-nums text-zinc-200">{settings.fontSize}px</span>
+            <span className="font-mono tabular-nums text-zinc-200">{settings.fontSize}px</span>
           </div>
           <input
             type="range"
@@ -211,14 +207,16 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             step={2}
             value={settings.fontSize}
             onChange={(e) => onChange({ fontSize: Number(e.target.value) })}
-            className="w-full cursor-pointer"
+            className="h-6 w-full cursor-pointer"
           />
         </div>
 
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-400">
             <span>Line Height</span>
-            <span className="tabular-nums text-zinc-200">{settings.lineHeight.toFixed(2)}</span>
+            <span className="font-mono tabular-nums text-zinc-200">
+              {settings.lineHeight.toFixed(2)}
+            </span>
           </div>
           <input
             type="range"
@@ -227,23 +225,23 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             step={0.05}
             value={settings.lineHeight}
             onChange={(e) => onChange({ lineHeight: Number(e.target.value) })}
-            className="w-full cursor-pointer"
+            className="h-6 w-full cursor-pointer"
           />
         </div>
 
         <div>
           <div className="mb-1 flex justify-between text-xs text-zinc-400">
             <span>Side Margins</span>
-            <span className="tabular-nums text-zinc-200">{settings.marginPercent}%</span>
+            <span className="font-mono tabular-nums text-zinc-200">{settings.marginPercent}%</span>
           </div>
           <input
             type="range"
-            min={5}
+            min={4}
             max={38}
             step={1}
             value={settings.marginPercent}
             onChange={(e) => onChange({ marginPercent: Number(e.target.value) })}
-            className="w-full cursor-pointer"
+            className="h-6 w-full cursor-pointer"
           />
         </div>
 
@@ -253,10 +251,10 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
               key={f.id}
               type="button"
               onClick={() => onChange({ fontFamily: f.id })}
-              className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+              className={`min-h-[38px] rounded-lg border px-2 text-xs font-medium transition active:scale-[0.97] ${
                 settings.fontFamily === f.id
                   ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                  : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
+                  : 'border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:text-zinc-200'
               }`}
             >
               {f.label}
@@ -266,68 +264,65 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
       </section>
 
       {/* Display, Mirror & Eye-Line Guide */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-          <Eye className="h-4 w-4 text-amber-400" />
-          <span>Display, Mirror & Eye-Line</span>
+      <section className="py-5 space-y-3.5">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <Eye className="h-3.5 w-3.5 text-amber-400" />
+          <span>Display, Mirror &amp; Eye-Line</span>
         </div>
 
-        {/* Themes */}
         <div className="grid grid-cols-2 gap-1.5">
           {THEMES.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => onChange({ theme: t.id })}
-              className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`flex min-h-[38px] items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition active:scale-[0.97] ${
                 settings.theme === t.id
-                  ? 'border-amber-500 ring-1 ring-amber-500/40 bg-zinc-800 text-zinc-100'
+                  ? 'border-amber-500/70 bg-zinc-900 text-zinc-100'
                   : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <span className={`h-3 w-3 rounded-full border ${t.swatch}`} />
-              <span>{t.label}</span>
+              <span className={`h-3 w-3 shrink-0 rounded-full border ${t.swatch}`} />
+              <span className="truncate">{t.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Mirror buttons */}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => onChange({ mirrorH: !settings.mirrorH })}
-            className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-[0.97] ${
               settings.mirrorH
                 ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800'
+                : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800'
             }`}
           >
             <FlipHorizontal2 className="h-3.5 w-3.5" />
-            Mirror H (Glass)
+            Mirror H
           </button>
           <button
             type="button"
             onClick={() => onChange({ mirrorV: !settings.mirrorV })}
-            className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition active:scale-[0.97] ${
               settings.mirrorV
                 ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800'
+                : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-800'
             }`}
           >
             <FlipVertical2 className="h-3.5 w-3.5" />
-            Flip Vertical
+            Flip V
           </button>
         </div>
 
-        {/* Guide toggles */}
-        <div className="space-y-2.5 pt-1">
-          <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+        <div className="space-y-3 pt-1">
+          <label className="flex min-h-[36px] cursor-pointer items-center justify-between text-xs text-zinc-300">
             <span>Reading Eye-Line Guide</span>
             <input
               type="checkbox"
               checked={settings.guideEnabled}
               onChange={(e) => onChange({ guideEnabled: e.target.checked })}
-              className="h-4 w-4 accent-amber-500 rounded"
+              className="h-4 w-4 rounded accent-amber-500"
             />
           </label>
 
@@ -335,7 +330,9 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             <div>
               <div className="mb-1 flex justify-between text-xs text-zinc-400">
                 <span>Guide Position (from top)</span>
-                <span className="tabular-nums text-zinc-200">{settings.guidePosition}%</span>
+                <span className="font-mono tabular-nums text-zinc-200">
+                  {settings.guidePosition}%
+                </span>
               </div>
               <input
                 type="range"
@@ -344,27 +341,27 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
                 step={1}
                 value={settings.guidePosition}
                 onChange={(e) => onChange({ guidePosition: Number(e.target.value) })}
-                className="w-full cursor-pointer"
+                className="h-6 w-full cursor-pointer"
               />
             </div>
           )}
 
-          <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+          <label className="flex min-h-[36px] cursor-pointer items-center justify-between text-xs text-zinc-300">
             <span>Dim Text Outside Focus</span>
             <input
               type="checkbox"
               checked={settings.dimOutsideGuide}
               onChange={(e) => onChange({ dimOutsideGuide: e.target.checked })}
-              className="h-4 w-4 accent-amber-500 rounded"
+              className="h-4 w-4 rounded accent-amber-500"
             />
           </label>
         </div>
       </section>
 
       {/* Recording Aids */}
-      <section className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-          <Timer className="h-4 w-4 text-amber-400" />
+      <section className="pt-5 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <Timer className="h-3.5 w-3.5 text-amber-400" />
           <span>Recording Aids</span>
         </div>
 
@@ -376,10 +373,10 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
                 key={sec}
                 type="button"
                 onClick={() => onChange({ countdownSec: sec })}
-                className={`rounded-lg border py-1.5 text-xs font-medium transition ${
+                className={`min-h-[36px] rounded-lg border font-mono text-xs font-medium transition active:scale-[0.97] ${
                   settings.countdownSec === sec
                     ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                    : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
+                    : 'border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {sec === 0 ? 'Off' : `${sec}s`}
@@ -388,17 +385,17 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
           </div>
         </div>
 
-        <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+        <label className="flex min-h-[36px] cursor-pointer items-center justify-between text-xs text-zinc-300">
           <span>Auto-pause on [PAUSE] cues</span>
           <input
             type="checkbox"
             checked={settings.autoPauseOnCues}
             onChange={(e) => onChange({ autoPauseOnCues: e.target.checked })}
-            className="h-4 w-4 accent-amber-500 rounded"
+            className="h-4 w-4 rounded accent-amber-500"
           />
         </label>
 
-        <label className="flex items-center justify-between text-xs text-zinc-300 cursor-pointer">
+        <label className="flex min-h-[36px] cursor-pointer items-center justify-between text-xs text-zinc-300">
           <span className="flex items-center gap-1.5">
             <Video className="h-3.5 w-3.5 text-zinc-400" />
             Webcam Eye-Line PiP
@@ -407,13 +404,13 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             type="checkbox"
             checked={settings.showWebcam}
             onChange={(e) => onChange({ showWebcam: e.target.checked })}
-            className="h-4 w-4 accent-amber-500 rounded"
+            className="h-4 w-4 rounded accent-amber-500"
           />
         </label>
 
         <label
-          className={`flex items-center justify-between text-xs ${
-            voiceSupported ? 'text-zinc-300 cursor-pointer' : 'text-zinc-500 cursor-not-allowed'
+          className={`flex min-h-[36px] items-center justify-between text-xs ${
+            voiceSupported ? 'cursor-pointer text-zinc-300' : 'cursor-not-allowed text-zinc-500'
           }`}
           title={
             voiceSupported
@@ -431,7 +428,7 @@ export const SettingsControls: React.FC<SettingsControlsProps> = ({
             disabled={!voiceSupported}
             checked={settings.voiceScroll && voiceSupported}
             onChange={(e) => onChange({ voiceScroll: e.target.checked })}
-            className="h-4 w-4 accent-amber-500 rounded"
+            className="h-4 w-4 rounded accent-amber-500"
           />
         </label>
       </section>

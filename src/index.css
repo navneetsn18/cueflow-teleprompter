@@ -5,15 +5,37 @@
   body,
   #root {
     height: 100%;
+    min-height: 100dvh;
     margin: 0;
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* Custom subtle scrollbars for editor */
+/* Tactile glass surface for floating studio controls */
+.studio-glass {
+  background: rgba(12, 12, 15, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px -12px rgba(0, 0, 0, 0.65);
+}
+
+/* Hide scrollbars for horizontal cue strips on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle scrollbars for desktop panels */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -24,15 +46,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.25);
+  background: rgba(161, 161, 170, 0.22);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.45);
+  background: rgba(161, 161, 170, 0.4);
 }
 
-/* Range input styling */
+/* Precision range slider */
 input[type='range'] {
   accent-color: #f59e0b;
+  touch-action: pan-y;
 }

@@ -33,40 +33,36 @@ interface PrompterViewProps {
 
 const THEME_CLASSES: Record<
   PrompterSettings['theme'],
-  { bg: string; text: string; muted: string; guideBg: string; cueBg: string }
+  { bg: string; text: string; guideBg: string; cueBg: string }
 > = {
   oled: {
-    bg: 'bg-black',
+    bg: 'bg-[#050506]',
     text: 'text-zinc-100',
-    muted: 'text-zinc-500',
     guideBg: 'border-amber-400/35 bg-amber-400/[0.06]',
     cueBg: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
   },
   charcoal: {
     bg: 'bg-zinc-900',
     text: 'text-zinc-100',
-    muted: 'text-zinc-400',
     guideBg: 'border-amber-400/35 bg-amber-400/[0.07]',
     cueBg: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
   },
   amber: {
     bg: 'bg-[#100a02]',
     text: 'text-amber-200',
-    muted: 'text-amber-800',
     guideBg: 'border-amber-500/40 bg-amber-500/[0.08]',
     cueBg: 'bg-amber-500/25 text-amber-200 border-amber-400/50',
   },
   light: {
     bg: 'bg-stone-100',
     text: 'text-stone-900',
-    muted: 'text-stone-400',
     guideBg: 'border-amber-600/40 bg-amber-500/10',
     cueBg: 'bg-amber-600/15 text-amber-900 border-amber-600/30',
   },
 };
 
 const FONT_CLASS: Record<PrompterSettings['fontFamily'], string> = {
-  sans: 'font-sans',
+  sans: 'font-["Geist",sans-serif]',
   serif: 'font-["Newsreader",Georgia,serif]',
   mono: 'font-["JetBrains_Mono",monospace]',
 };
@@ -101,11 +97,19 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
   const hideTimerRef = useRef<number | null>(null);
   const speedHudTimerRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const touchMovedRef = useRef(false);
 
   const wordCount = useMemo(() => countSpeakableWords(script.content), [script.content]);
   const lines = useMemo(() => script.content.split('\n'), [script.content]);
 
-  // Compute effective px/sec
+  // Responsive font size cap on narrow mobile screens so text never overflows
+  const responsiveFontSize = useMemo(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      return Math.min(settings.fontSize, 46);
+    }
+    return settings.fontSize;
+  }, [settings.fontSize]);
+
   const effectivePxPerSec = useMemo(() => {
     if (settings.speedMode === 'manual') {
       return settings.pxPerSec;
@@ -134,6 +138,35 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     onProgressRatio: handleVoiceProgress,
   });
 
+  // Screen Wake Lock for mobile/tablet rigs
+  useEffect(() => {
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          const nav = navigator as Navigator & {
+            wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+          };
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // Ignore if browser denies wake lock
+      }
+    };
+    requestWakeLock();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      wakeLock?.release().catch(() => {});
+    };
+  }, []);
+
   // Measure viewport & content height
   useEffect(() => {
     const updateSizes = () => {
@@ -151,9 +184,8 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     if (stageRef.current) ro.observe(stageRef.current);
     if (contentBlockRef.current) ro.observe(contentBlockRef.current);
     return () => ro.disconnect();
-  }, [script.content, settings.fontSize, settings.lineHeight, settings.marginPercent, settings.fontFamily]);
+  }, [script.content, responsiveFontSize, settings.lineHeight, settings.marginPercent, settings.fontFamily]);
 
-  // Show controls temporarily on interaction
   const revealControls = useCallback(() => {
     setControlsVisible(true);
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -192,7 +224,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     [settings.speedMode, settings.wpm, settings.pxPerSec, onUpdateSettings, flashSpeedHud]
   );
 
-  // Start / Pause logic with countdown
   const startPlayback = useCallback(() => {
     if (scrollYRef.current >= maxScroll - 2) {
       scrollYRef.current = 0;
@@ -248,7 +279,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     [maxScroll, effectivePxPerSec, resetVoiceCursor]
   );
 
-  // Countdown timer effect
   useEffect(() => {
     if (countdown === null) return;
     if (countdown <= 0) {
@@ -260,7 +290,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     return () => window.clearTimeout(id);
   }, [countdown]);
 
-  // Cue auto-pause timer effect
   useEffect(() => {
     if (cuePauseRemaining === null) return;
     if (cuePauseRemaining <= 0) {
@@ -301,7 +330,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
           scrollYRef.current = nextY;
           setScrollY(nextY);
 
-          // Check auto-pause cues crossing the reading guide
           if (settings.autoPauseOnCues && contentBlockRef.current) {
             const guideY = (settings.guidePosition / 100) * viewportHeight;
             const cueEls = contentBlockRef.current.querySelectorAll<HTMLElement>('[data-pause-seconds]');
@@ -366,7 +394,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     };
   }, [settings.showWebcam]);
 
-  // Fullscreen sync
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
@@ -381,7 +408,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     }
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
@@ -458,7 +484,6 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     showSettings,
   ]);
 
-  // Wheel & Touch scrubbing
   const handleWheel = (e: React.WheelEvent) => {
     revealControls();
     const next = Math.min(maxScroll, Math.max(0, scrollYRef.current + e.deltaY * 0.8));
@@ -468,21 +493,30 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartYRef.current = e.touches[0].clientY;
+    touchMovedRef.current = false;
     revealControls();
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (touchStartYRef.current === null) return;
     const dy = touchStartYRef.current - e.touches[0].clientY;
+    if (Math.abs(dy) > 4) touchMovedRef.current = true;
     touchStartYRef.current = e.touches[0].clientY;
     const next = Math.min(maxScroll, Math.max(0, scrollYRef.current + dy));
     scrollYRef.current = next;
     setScrollY(next);
   };
 
+  const handleStageTap = (e: React.MouseEvent) => {
+    if (touchMovedRef.current) return;
+    if ((e.target as HTMLElement).closest('button, input, [data-dock]')) return;
+    revealControls();
+  };
+
   const theme = THEME_CLASSES[settings.theme];
   const remainingSec = Math.max(0, (maxScroll - scrollY) / Math.max(1, effectivePxPerSec));
   const elapsedSec = scrollY / Math.max(1, effectivePxPerSec);
+  const isAtEnd = maxScroll > 10 && scrollY >= maxScroll - 2 && !isPlaying;
 
   const mirrorTransform = `${settings.mirrorH ? 'scaleX(-1)' : ''} ${
     settings.mirrorV ? 'scaleY(-1)' : ''
@@ -492,39 +526,38 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
     <div
       ref={stageRef}
       onMouseMove={revealControls}
+      onClick={handleStageTap}
       onWheel={handleWheel}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
-      className={`relative h-screen w-screen overflow-hidden select-none ${theme.bg} ${theme.text}`}
+      className={`relative h-[100dvh] w-screen overflow-hidden touch-none select-none ${theme.bg} ${theme.text}`}
     >
       {/* Mirrored / Script Viewport */}
       <div
         className="relative h-full w-full overflow-hidden"
         style={{ transform: mirrorTransform || undefined }}
       >
-        {/* Scrolling Track */}
         <div
           style={{
             transform: `translate3d(0, ${-scrollY}px, 0)`,
             willChange: 'transform',
           }}
         >
-          {/* Top spacer so line 1 starts right at the eye-line guide */}
           <div style={{ height: `${settings.guidePosition}vh` }} />
 
           <div
             ref={contentBlockRef}
             className={`${FONT_CLASS[settings.fontFamily]} mx-auto`}
             style={{
-              fontSize: `${settings.fontSize}px`,
+              fontSize: `${responsiveFontSize}px`,
               lineHeight: settings.lineHeight,
-              paddingLeft: `${settings.marginPercent}%`,
-              paddingRight: `${settings.marginPercent}%`,
+              paddingLeft: `${Math.min(settings.marginPercent, 18)}%`,
+              paddingRight: `${Math.min(settings.marginPercent, 18)}%`,
             }}
           >
             {lines.map((line, lineIdx) => {
               if (!line.trim()) {
-                return <div key={lineIdx} style={{ height: `${settings.fontSize * 0.75}px` }} />;
+                return <div key={lineIdx} style={{ height: `${responsiveFontSize * 0.75}px` }} />;
               }
               const tokens = parseLineTokens(line);
               return (
@@ -538,7 +571,9 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
                           data-cue-id={cueId}
                           data-pause-seconds={tok.pauseSeconds}
                           className={`mx-1 inline-flex items-center rounded-lg border px-2.5 py-0.5 align-middle font-sans font-semibold tracking-wide ${theme.cueBg}`}
-                          style={{ fontSize: `${Math.max(14, Math.round(settings.fontSize * 0.42))}px` }}
+                          style={{
+                            fontSize: `${Math.max(13, Math.round(responsiveFontSize * 0.42))}px`,
+                          }}
                         >
                           {tok.value}
                         </span>
@@ -568,12 +603,11 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             })}
           </div>
 
-          {/* Bottom spacer */}
           <div style={{ height: `${100 - settings.guidePosition}vh` }} />
         </div>
       </div>
 
-      {/* Focal Mask (dims text far from the eye-line) */}
+      {/* Focal Mask */}
       {settings.dimOutsideGuide && (
         <div
           className="pointer-events-none absolute inset-0"
@@ -587,13 +621,13 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
                     92,
                     settings.guidePosition + 22
                   )}%, rgba(245,245,244,0.85) 100%)`
-                : `linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) ${Math.max(
+                : `linear-gradient(to bottom, rgba(5,5,6,0.82) 0%, rgba(5,5,6,0) ${Math.max(
                     8,
                     settings.guidePosition - 14
-                  )}%, rgba(0,0,0,0) ${Math.min(
+                  )}%, rgba(5,5,6,0) ${Math.min(
                     92,
                     settings.guidePosition + 22
-                  )}%, rgba(0,0,0,0.82) 100%)`,
+                  )}%, rgba(5,5,6,0.86) 100%)`,
           }}
         />
       )}
@@ -604,18 +638,21 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
           className={`pointer-events-none absolute left-0 right-0 border-y ${theme.guideBg} transition-all`}
           style={{
             top: `${settings.guidePosition}vh`,
-            height: `${Math.round(settings.fontSize * settings.lineHeight * 1.15)}px`,
+            height: `${Math.round(responsiveFontSize * settings.lineHeight * 1.15)}px`,
             transform: 'translateY(-35%)',
           }}
         >
-          <ChevronRight className="absolute left-2 top-1/2 h-6 w-6 -translate-y-1/2 text-amber-400/80" />
-          <ChevronRight className="absolute right-2 top-1/2 h-6 w-6 -translate-y-1/2 rotate-180 text-amber-400/80" />
+          <ChevronRight className="absolute left-1.5 top-1/2 h-5 w-5 -translate-y-1/2 text-amber-400/80 sm:left-2 sm:h-6 sm:w-6" />
+          <ChevronRight className="absolute right-1.5 top-1/2 h-5 w-5 -translate-y-1/2 rotate-180 text-amber-400/80 sm:right-2 sm:h-6 sm:w-6" />
         </div>
       )}
 
       {/* Webcam Eye-Line PiP */}
       {settings.showWebcam && (
-        <div className="absolute right-4 top-4 z-20 overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/90 shadow-2xl">
+        <div
+          className="studio-glass absolute right-3 top-3 z-20 overflow-hidden rounded-xl sm:right-4 sm:top-4"
+          style={{ marginTop: 'env(safe-area-inset-top)' }}
+        >
           {webcamError ? (
             <div className="px-3 py-2 text-xs text-red-400">{webcamError}</div>
           ) : (
@@ -624,7 +661,7 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
               autoPlay
               muted
               playsInline
-              className="h-28 w-44 object-cover scale-x-[-1]"
+              className="h-24 w-36 object-cover scale-x-[-1] sm:h-28 sm:w-44"
             />
           )}
         </div>
@@ -632,35 +669,55 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
 
       {/* Voice Listening Pill */}
       {settings.voiceScroll && (
-        <div className="absolute left-4 top-4 z-20 flex items-center gap-2 rounded-full border border-zinc-700/80 bg-zinc-950/85 px-3 py-1.5 text-xs text-zinc-200 backdrop-blur">
+        <div
+          className="studio-glass absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs text-zinc-200 sm:left-4 sm:top-4"
+          style={{ marginTop: 'env(safe-area-inset-top)' }}
+        >
           <span
             className={`h-2 w-2 rounded-full ${
               isListening ? 'animate-pulse bg-emerald-400' : 'bg-red-400'
             }`}
           />
-          <span>{voiceError || (isListening ? 'Voice Scroll Active' : 'Voice Idle')}</span>
-          {lastHeard && <span className="max-w-36 truncate text-zinc-400">“{lastHeard}”</span>}
+          <span>{voiceError || (isListening ? 'Voice Active' : 'Voice Idle')}</span>
+          {lastHeard && <span className="max-w-28 truncate text-zinc-400">“{lastHeard}”</span>}
         </div>
       )}
 
       {/* Cue Auto-Pause Pill */}
       {cuePauseRemaining !== null && (
-        <div className="absolute left-1/2 top-6 z-30 -translate-x-1/2 flex items-center gap-3 rounded-full border border-amber-500/50 bg-zinc-950/90 px-4 py-2 text-sm font-medium text-amber-300 shadow-xl backdrop-blur">
-          <Pause className="h-4 w-4" />
-          <span>Cue Pause — resuming in {cuePauseRemaining.toFixed(1)}s</span>
+        <div className="studio-glass absolute left-1/2 top-6 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-2 text-xs font-medium text-amber-300 sm:text-sm">
+          <Pause className="h-3.5 w-3.5" />
+          <span className="font-mono tabular-nums">
+            Cue pause · {cuePauseRemaining.toFixed(1)}s
+          </span>
           <button
             type="button"
             onClick={togglePlay}
-            className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-semibold text-zinc-950 hover:bg-amber-400"
+            className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.96]"
           >
             Resume
           </button>
         </div>
       )}
 
+      {/* End of Script Pill */}
+      {isAtEnd && (
+        <div className="studio-glass absolute left-1/2 top-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-full px-5 py-2.5 text-sm text-zinc-200">
+          <span>End of script</span>
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="flex items-center gap-1.5 rounded-full bg-amber-500 px-3.5 py-1 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.96]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Restart
+          </button>
+        </div>
+      )}
+
       {/* Speed Nudge HUD */}
       {speedHudText && (
-        <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-zinc-700/70 bg-zinc-950/85 px-6 py-3 text-2xl font-bold tabular-nums text-amber-400 shadow-2xl backdrop-blur">
+        <div className="studio-glass pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-2xl px-6 py-3 font-mono text-2xl font-semibold tabular-nums text-amber-400">
           {speedHudText}
         </div>
       )}
@@ -669,24 +726,31 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
       {countdown !== null && (
         <div
           onClick={togglePlay}
-          className="absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center bg-black/75 backdrop-blur-sm"
+          className="absolute inset-0 z-40 flex cursor-pointer flex-col items-center justify-center bg-black/80 backdrop-blur-sm"
         >
-          <div className="text-8xl font-black tabular-nums text-amber-400 drop-shadow-lg">
+          <div className="font-mono text-8xl font-bold tabular-nums text-amber-400">
             {countdown}
           </div>
-          <p className="mt-3 text-sm text-zinc-300">Starting prompter… click or press Space to cancel</p>
+          <p className="mt-3 text-xs text-zinc-400 sm:text-sm">
+            Tap anywhere or press Space to cancel
+          </p>
         </div>
       )}
 
-      {/* Floating Auto-Hiding Control Dock */}
+      {/* Floating Auto-Hiding Studio Control Dock */}
       <div
-        className={`absolute bottom-5 left-1/2 z-30 w-[min(94vw,860px)] -translate-x-1/2 rounded-2xl border border-zinc-800/90 bg-zinc-950/90 p-3 text-zinc-100 shadow-2xl backdrop-blur-md transition-all duration-300 ${
+        data-dock="true"
+        style={{
+          marginBottom: 'env(safe-area-inset-bottom)',
+          transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+        className={`studio-glass absolute bottom-3 left-1/2 z-30 w-[min(95vw,860px)] -translate-x-1/2 rounded-2xl p-2.5 text-zinc-100 transition-all duration-300 sm:bottom-5 sm:p-3 ${
           controlsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
         }`}
       >
         {/* Progress Scrubber */}
-        <div className="mb-2.5 flex items-center gap-3 px-1">
-          <span className="w-10 text-right text-[11px] tabular-nums text-zinc-400">
+        <div className="mb-2 flex items-center gap-2.5 px-1 sm:mb-2.5 sm:gap-3">
+          <span className="w-10 text-right font-mono text-[11px] tabular-nums text-zinc-400">
             {formatDuration(elapsedSec)}
           </span>
           <input
@@ -701,31 +765,31 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
               setScrollY(v);
               resetVoiceCursor(v / maxScroll);
             }}
-            className="h-1.5 flex-1 cursor-pointer"
+            className="h-4 flex-1 cursor-pointer"
           />
-          <span className="w-10 text-[11px] tabular-nums text-zinc-400">
+          <span className="w-11 font-mono text-[11px] tabular-nums text-zinc-400">
             -{formatDuration(remainingSec)}
           </span>
         </div>
 
         {/* Main Controls Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           {/* Left: Back & Playback */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={onExit}
-              className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+              className="flex min-h-[42px] min-w-[42px] items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-2.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.96]"
               title="Back to Editor (Esc)"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Editor</span>
+              <span className="hidden md:inline">Editor</span>
             </button>
 
             <button
               type="button"
               onClick={handleRestart}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-300 hover:bg-zinc-800"
+              className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.96]"
               title="Restart (R)"
             >
               <RotateCcw className="h-4 w-4" />
@@ -734,7 +798,7 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={() => jumpSeconds(-5)}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-2 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+              className="hidden min-h-[42px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 px-2.5 font-mono text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.96] sm:flex"
               title="Back 5s (Left Arrow)"
             >
               -5s
@@ -743,17 +807,21 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={togglePlay}
-              className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-zinc-950 shadow-md shadow-amber-500/20 hover:bg-amber-400"
+              className="flex min-h-[42px] items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 active:scale-[0.96] sm:px-4"
               title="Play / Pause (Space)"
             >
-              {isPlaying ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
+              {isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" />
+              ) : (
+                <Play className="h-4 w-4 fill-current" />
+              )}
               <span>{isPlaying ? 'Pause' : 'Play'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => jumpSeconds(5)}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-2 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+              className="hidden min-h-[42px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 px-2.5 font-mono text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.96] sm:flex"
               title="Forward 5s (Right Arrow)"
             >
               +5s
@@ -761,23 +829,23 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
           </div>
 
           {/* Center: Inline Speed Control */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-2 py-1">
-            <Gauge className="h-3.5 w-3.5 text-amber-400 hidden sm:block" />
+          <div className="flex min-h-[42px] items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-900/90 px-1.5 sm:gap-1 sm:px-2">
+            <Gauge className="hidden h-3.5 w-3.5 text-amber-400 md:block" />
             <button
               type="button"
               onClick={() => nudgeSpeed(settings.speedMode === 'wpm' ? -5 : -3)}
-              className="rounded-lg p-1 text-zinc-300 hover:bg-zinc-800"
+              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.95]"
               title="Slower (Down Arrow)"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[66px] text-center text-xs font-bold tabular-nums text-amber-400">
-              {settings.speedMode === 'wpm' ? `${settings.wpm} WPM` : `${settings.pxPerSec} px/s`}
+            <span className="min-w-[54px] text-center font-mono text-[11px] font-semibold tabular-nums text-amber-400 sm:min-w-[66px] sm:text-xs">
+              {settings.speedMode === 'wpm' ? `${settings.wpm}wpm` : `${settings.pxPerSec}px/s`}
             </span>
             <button
               type="button"
               onClick={() => nudgeSpeed(settings.speedMode === 'wpm' ? 5 : 3)}
-              className="rounded-lg p-1 text-zinc-300 hover:bg-zinc-800"
+              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg text-zinc-300 transition hover:bg-zinc-800 active:scale-[0.95]"
               title="Faster (Up Arrow)"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -789,10 +857,10 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdateSettings({ mirrorH: !settings.mirrorH })}
-              className={`rounded-xl border p-2 transition ${
+              className={`flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-[0.96] ${
                 settings.mirrorH
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  : 'border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-zinc-200'
               }`}
               title="Mirror Horizontal (M)"
             >
@@ -803,10 +871,10 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
               type="button"
               disabled={!voiceSupported}
               onClick={() => onUpdateSettings({ voiceScroll: !settings.voiceScroll })}
-              className={`rounded-xl border p-2 transition ${
+              className={`hidden min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-[0.96] sm:flex ${
                 settings.voiceScroll && voiceSupported
                   ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200 disabled:opacity-40'
+                  : 'border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-zinc-200 disabled:opacity-40'
               }`}
               title={voiceSupported ? 'Voice Scroll (V)' : 'Voice Scroll requires Chrome/Edge'}
             >
@@ -816,10 +884,10 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdateSettings({ showWebcam: !settings.showWebcam })}
-              className={`rounded-xl border p-2 transition ${
+              className={`hidden min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-[0.96] md:flex ${
                 settings.showWebcam
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  : 'border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-zinc-200'
               }`}
               title="Webcam Eye-Line PiP"
             >
@@ -829,10 +897,10 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={() => setShowSettings((v) => !v)}
-              className={`rounded-xl border p-2 transition ${
+              className={`flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border transition active:scale-[0.96] ${
                 showSettings
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
+                  : 'border-zinc-800 bg-zinc-900/90 text-zinc-400 hover:text-zinc-200'
               }`}
               title="Settings"
             >
@@ -842,7 +910,7 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-zinc-200"
+              className="hidden min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400 transition hover:text-zinc-200 active:scale-[0.96] sm:flex"
               title="Fullscreen (F)"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -851,7 +919,7 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
             <button
               type="button"
               onClick={() => setShowShortcuts((v) => !v)}
-              className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-zinc-200"
+              className="hidden min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400 transition hover:text-zinc-200 active:scale-[0.96] lg:flex"
               title="Keyboard Shortcuts (?)"
             >
               <HelpCircle className="h-4 w-4" />
@@ -862,24 +930,36 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
 
       {/* Slide-over Settings Drawer */}
       {showSettings && (
-        <div className="absolute right-0 top-0 bottom-0 z-40 flex w-80 max-w-[90vw] flex-col border-l border-zinc-800 bg-zinc-950/95 text-zinc-100 shadow-2xl backdrop-blur-md">
-          <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-            <span className="text-sm font-semibold">Live Prompter Settings</span>
-            <button
-              type="button"
-              onClick={() => setShowSettings(false)}
-              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4">
-            <SettingsControls
-              settings={settings}
-              onChange={onUpdateSettings}
-              compact
-              voiceSupported={voiceSupported}
-            />
+        <div
+          onClick={() => setShowSettings(false)}
+          className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-80 max-w-[90vw] flex-col border-l border-zinc-800 bg-[#09090b]/95 text-zinc-100 shadow-2xl backdrop-blur-md"
+            style={{
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            }}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
+              <span className="text-sm font-semibold">Live Prompter Settings</span>
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <SettingsControls
+                settings={settings}
+                onChange={onUpdateSettings}
+                compact
+                voiceSupported={voiceSupported}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -888,18 +968,18 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
       {showShortcuts && (
         <div
           onClick={() => setShowShortcuts(false)}
-          className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-2xl"
+            className="studio-glass w-full max-w-md rounded-2xl p-5 text-zinc-100"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold">Keyboard Shortcuts</h2>
+              <h2 className="text-base font-semibold">Keyboard Shortcuts</h2>
               <button
                 type="button"
                 onClick={() => setShowShortcuts(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800"
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -916,9 +996,12 @@ export const PrompterView: React.FC<PrompterViewProps> = ({
                 ['H', 'Show / Hide Controls'],
                 ['Esc', 'Exit to Script Editor'],
               ].map(([key, desc]) => (
-                <div key={key} className="flex items-center justify-between border-b border-zinc-900 pb-1.5">
+                <div
+                  key={key}
+                  className="flex items-center justify-between border-b border-zinc-800/70 pb-1.5"
+                >
                   <span className="text-zinc-400">{desc}</span>
-                  <kbd className="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                  <kbd className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-amber-300">
                     {key}
                   </kbd>
                 </div>
